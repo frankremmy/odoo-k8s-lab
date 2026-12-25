@@ -1,0 +1,7 @@
+.DS_Store
+
+# Never commit real credentials
+.env
+*.secret.yaml
+secrets/
+kubeconfig*
