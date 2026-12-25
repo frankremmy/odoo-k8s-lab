@@ -1,0 +1,20 @@
+# "Keep three copies of this container running."
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: hello          # the Deployment owns every pod with this label
+  template:               # the recipe for each pod
+    metadata:
+      labels:
+        app: hello        # must match the selector above
+    spec:
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.11.0   # replies with the name of the pod that answered
+          ports:
+            - containerPort: 80
