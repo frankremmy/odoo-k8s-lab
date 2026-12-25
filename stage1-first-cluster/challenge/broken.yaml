@@ -1,0 +1,32 @@
+# Stage 1 challenge. This app should answer at http://shop, but it doesn't.
+# Find out why using kubectl before you read this file closely.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: shop
+  template:
+    metadata:
+      labels:
+        app: shop
+    spec:
+      containers:
+        - name: whoami
+          image: traefik/whoami:v1.11.00
+          ports:
+            - containerPort: 80
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shop
+spec:
+  selector:
+    app: shopp
+  ports:
+    - port: 80
+      targetPort: 80
