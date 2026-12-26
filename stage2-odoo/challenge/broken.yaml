@@ -1,0 +1,46 @@
+# Stage 2 challenge. A small stock database that should start, and keep its data
+# when its pod is deleted. It does neither.
+# Find out why using kubectl before you read this file closely.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: stock-data
+spec:
+  storageClassName: standrad
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stock
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: stock
+  template:
+    metadata:
+      labels:
+        app: stock
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17.12
+          env:
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-db
+                  key: pasword
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgres/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: stock-data
