@@ -1,0 +1,55 @@
+# The database. It needs a name that never changes and a disk of its own.
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+spec:
+  clusterIP: None             # "headless": the name leads straight to the pod, with no load balancing
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: db
+  replicas: 1                 # adding copies would NOT share data: each would be a separate, empty database
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:17.12
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: odoo
+            - name: POSTGRES_DB
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:           # read from the Secret, so the password isn't in this file
+                  name: odoo-db
+                  key: password
+            - name: PGDATA              # a subfolder, because the top of a disk may hold other files
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+  volumeClaimTemplates:                 # gives each pod its own disk, and the same disk every time
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi
