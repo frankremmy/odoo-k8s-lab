@@ -1,0 +1,39 @@
+# A Job runs once and stops. This one creates Odoo's tables and installs the Contacts app.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: odoo-init
+spec:
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 101
+      containers:
+        - name: odoo
+          image: odoo:19.0-20261215
+          args: ["odoo", "-i", "contacts", "--stop-after-init"]
+          env:
+            - name: HOST
+              value: db                 # the name of the database Service
+            - name: USER
+              value: odoo
+            - name: PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-db
+                  key: password
+          volumeMounts:
+            - name: config
+              mountPath: /etc/odoo
+            - name: filestore
+              mountPath: /var/lib/odoo
+      volumes:
+        - name: config
+          configMap:
+            name: odoo-config
+        - name: filestore
+          persistentVolumeClaim:
+            claimName: odoo-filestore
