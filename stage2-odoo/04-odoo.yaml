@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: odoo
+spec:
+  selector:
+    app: odoo
+  ports:
+    - port: 8069
+      targetPort: 8069
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: odoo
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate            # stop the old pod before starting a new one, so two never share the files
+  selector:
+    matchLabels:
+      app: odoo
+  template:
+    metadata:
+      labels:
+        app: odoo
+    spec:
+      enableServiceLinks: false   # keeps Kubernetes from adding variables like ODOO_PORT that could confuse Odoo
+      securityContext:
+        fsGroup: 101              # lets the odoo user inside the container write to the disk
+      containers:
+        - name: odoo
+          image: odoo:19.0-20261215
+          ports:
+            - containerPort: 8069
+          env:
+            - name: HOST
+              value: db           # the name of the database Service
+            - name: USER
+              value: odoo
+            - name: PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-db
+                  key: password
+          volumeMounts:
+            - name: config
+              mountPath: /etc/odoo
+            - name: filestore
+              mountPath: /var/lib/odoo
+      volumes:
+        - name: config
+          configMap:
+            name: odoo-config
+        - name: filestore
+          persistentVolumeClaim:
+            claimName: odoo-filestore
