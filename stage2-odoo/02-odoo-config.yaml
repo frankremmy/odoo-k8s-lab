@@ -1,0 +1,25 @@
+# Settings that aren't secret. The database password is in the Secret, not here.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: odoo-config
+data:
+  odoo.conf: |
+    [options]
+    data_dir = /var/lib/odoo
+    addons_path = /usr/lib/python3/dist-packages/odoo/addons
+    db_name = odoo
+    http_interface = 0.0.0.0
+    ; Turns off the web page that can create, copy and delete databases.
+    list_db = False
+---
+# Odoo keeps uploaded files and images on disk, not in PostgreSQL. This is that disk.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: odoo-filestore
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 2Gi
