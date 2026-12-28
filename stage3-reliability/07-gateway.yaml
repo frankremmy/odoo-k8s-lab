@@ -1,0 +1,29 @@
+# The front door: which port is open, and which certificate it uses.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: lab
+spec:
+  gatewayClassName: traefik
+  listeners:
+    - name: https
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate         # HTTPS ends here. Inside the cluster, traffic continues as plain HTTP
+        certificateRefs:
+          - name: lab-tls       # a Secret holding the certificate and its private key
+---
+# The signpost: which address leads to which Service.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: odoo
+spec:
+  parentRefs:
+    - name: lab
+  hostnames: ["odoo.localhost"]
+  rules:
+    - backendRefs:
+        - name: odoo
+          port: 8069
