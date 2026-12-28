@@ -1,0 +1,53 @@
+# The stage 3 gateway, no longer running as root.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traefik
+  namespace: gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: traefik
+  template:
+    metadata:
+      labels:
+        app: traefik
+    spec:
+      serviceAccountName: traefik             # keeps its token: it has to read routes from Kubernetes
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532                      # any ordinary user will do
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: traefik
+          image: traefik:v3.8.3
+          args:
+            - --entrypoints.websecure.address=:443
+            - --providers.kubernetesgateway=true
+            - --ping=true
+            - --global.checknewversion=false
+            - --global.sendanonymoususage=false
+          securityContext:
+            allowPrivilegeEscalation: false   # can never gain more rights than it started with
+            readOnlyRootFilesystem: true      # can't change its own program files
+            capabilities:
+              drop: ["ALL"]                   # gives up every special power of the root user
+          ports:
+            - containerPort: 443
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: 8080
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: 8080
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
