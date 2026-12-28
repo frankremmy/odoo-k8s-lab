@@ -1,0 +1,7 @@
+# The odoo namespace, with a rule: Kubernetes refuses any pod that isn't locked down.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: odoo
+  labels:
+    pod-security.kubernetes.io/enforce: restricted   # the strictest of the three built-in levels
