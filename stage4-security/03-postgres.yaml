@@ -1,0 +1,76 @@
+# The stage 3 database, locked down.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+spec:
+  serviceName: db
+  replicas: 1                 # adding copies would NOT share data: each would be a separate, empty database
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      automountServiceAccountToken: false     # PostgreSQL never talks to Kubernetes, so it gets no token
+      securityContext:
+        runAsNonRoot: true                    # refuse to start as root
+        runAsUser: 999                        # the postgres user inside this image
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault                # blocks unusual system calls
+      containers:
+        - name: postgres
+          image: postgres:17.12
+          securityContext:
+            allowPrivilegeEscalation: false   # can never gain more rights than it started with
+            readOnlyRootFilesystem: true      # can't change its own program files
+            capabilities:
+              drop: ["ALL"]                   # gives up every special power of the root user
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: odoo
+            - name: POSTGRES_DB
+              value: postgres
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:           # read from the Secret, so the password isn't in this file
+                  name: odoo-db
+                  key: password
+            - name: PGDATA              # a subfolder, because the top of a disk may hold other files
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:               # no liveness check on purpose: restarting a busy database makes things worse
+            exec:
+              command: ["pg_isready", "-U", "odoo", "-h", "127.0.0.1"]
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: scratch                   # the few places it must write to, besides its data
+              mountPath: /var/run/postgresql
+              subPath: run
+            - name: scratch
+              mountPath: /tmp
+              subPath: tmp
+      volumes:
+        - name: scratch
+          emptyDir: {}
+  volumeClaimTemplates:                 # gives each pod its own disk, and the same disk every time
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi
