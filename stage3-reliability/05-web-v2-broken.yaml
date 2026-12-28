@@ -1,0 +1,38 @@
+# Version 2 has a bug: it starts fine, but listens on port 8081 instead of 80.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  replicas: 3
+  progressDeadlineSeconds: 30   # report a rollout as failed after 30 seconds without progress
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1               # start one new pod at a time
+      maxUnavailable: 0         # never remove an old pod until a new one is ready
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: traefik/whoami:v1.11.0
+          args: ["--name=version-2", "--port=8081"]
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
