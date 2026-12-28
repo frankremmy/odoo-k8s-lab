@@ -14,8 +14,8 @@ A demo web page skips the hard parts. Odoo has a database, uploaded files stored
 |---|---|---|---|
 | 1 | [First cluster](stage1-first-cluster/) | Pods, Deployments, Services, self-healing, scaling, diagnosing an app that won't answer | Done |
 | 2 | [Odoo and its database](stage2-odoo/) | ConfigMaps, Secrets, volumes, StatefulSets, Jobs, proving that data survives | Done |
-| 3 | Reliability | Health checks, resource limits, rollouts and rollbacks, HTTPS with Gateway API | Next |
-| 4 | Security | RBAC, network policies, non-root containers | Planned |
+| 3 | [Reliability](stage3-reliability/) | Health checks, resource limits, rollouts and rollbacks, HTTPS with Gateway API | Done |
+| 4 | Security | RBAC, network policies, non-root containers | Next |
 | 5 | Operations | Helm, Argo CD, Prometheus and Grafana, backup and restore | Planned |
 | 6 | Cloud | k3s on Oracle Cloud, deployed with Terraform | Planned |
 
