@@ -1,0 +1,32 @@
+# An identity for someone on the support team: can look, can't change anything or see passwords.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: support
+---
+# The permissions. Anything not listed is refused.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: support-read-only
+rules:
+  - apiGroups: [""]             # "" means the core group: pods, services and so on
+    resources: ["pods", "pods/log", "services", "events", "persistentvolumeclaims"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments", "replicasets", "statefulsets"]
+    verbs: ["get", "list", "watch"]
+---
+# Gives the permissions to the identity. Without this, neither does anything.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: support-read-only
+subjects:
+  - kind: ServiceAccount
+    name: support
+    namespace: odoo
+roleRef:
+  kind: Role
+  name: support-read-only
+  apiGroup: rbac.authorization.k8s.io
