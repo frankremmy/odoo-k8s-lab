@@ -1,0 +1,90 @@
+# The stage 3 Odoo Deployment, locked down.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: odoo
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate            # stop the old pod before starting a new one, so two never share the files
+  selector:
+    matchLabels:
+      app: odoo
+  template:
+    metadata:
+      labels:
+        app: odoo
+    spec:
+      enableServiceLinks: false   # keeps Kubernetes from adding variables like ODOO_PORT that could confuse Odoo
+      automountServiceAccountToken: false     # Odoo never talks to Kubernetes, so it gets no token
+      securityContext:
+        runAsNonRoot: true                    # refuse to start as root
+        runAsUser: 100                        # the odoo user inside this image
+        runAsGroup: 101
+        fsGroup: 101              # lets the odoo user inside the container write to the disk
+        seccompProfile:
+          type: RuntimeDefault                # blocks unusual system calls
+      containers:
+        - name: odoo
+          image: odoo:19.0-20261215
+          securityContext:
+            allowPrivilegeEscalation: false   # can never gain more rights than it started with
+            readOnlyRootFilesystem: true      # can't change its own program files
+            capabilities:
+              drop: ["ALL"]                   # gives up every special power of the root user
+          ports:
+            - containerPort: 8069
+          env:
+            - name: HOST
+              value: db           # the name of the database Service
+            - name: USER
+              value: odoo
+            - name: PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-db
+                  key: password
+          startupProbe:               # "have you finished starting?" The other two checks wait for this one
+            httpGet:
+              path: /web/health
+              port: 8069
+            periodSeconds: 2
+            timeoutSeconds: 5
+            failureThreshold: 60      # up to about 2 minutes to start
+          readinessProbe:             # "can you serve a page?" Asks about the database too. Failing = no traffic
+            httpGet:
+              path: /web/health?db_server_status=1
+              port: 8069
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 2
+          livenessProbe:              # "are you responding at all?" Ignores the database. Failing = restart
+            httpGet:
+              path: /web/health
+              port: 8069
+            periodSeconds: 10
+            timeoutSeconds: 5         # the default of 1 is too short: Odoo took 3 seconds when its database vanished
+            failureThreshold: 3
+          resources:
+            requests:                 # what the scheduler sets aside for this pod
+              cpu: 200m               # 200m = a fifth of one CPU core
+              memory: 256Mi
+            limits:                   # the most it can use
+              cpu: "2"                # over this: slowed down
+              memory: 1Gi             # over this: killed and restarted
+          volumeMounts:
+            - name: config
+              mountPath: /etc/odoo
+            - name: filestore
+              mountPath: /var/lib/odoo
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: config
+          configMap:
+            name: odoo-config
+        - name: filestore
+          persistentVolumeClaim:
+            claimName: odoo-filestore
