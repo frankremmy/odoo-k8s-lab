@@ -1,0 +1,122 @@
+# Stage 4 challenge. A status board that should list the pods in this namespace
+# and check that Odoo answers. It does neither.
+# Find out why using kubectl before you read this file closely.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: status-board
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: status-board
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: status-board
+subjects:
+  - kind: ServiceAccount
+    name: status-board
+    namespace: odoo
+roleRef:
+  kind: Role
+  name: status-board
+  apiGroup: rbac.authorization.k8s.io
+---
+# The board may look up names, call the Kubernetes API and open Odoo.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: status-board
+spec:
+  podSelector:
+    matchLabels:
+      app: statusboard
+  policyTypes: ["Egress"]
+  egress:
+    - ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+        - port: 6443            # the Kubernetes API
+    - to:
+        - podSelector:
+            matchLabels:
+              app: odoo
+      ports:
+        - port: 8069
+---
+# Odoo accepts connections from the board, as well as from the gateway.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: odoo-from-status-board
+spec:
+  podSelector:
+    matchLabels:
+      app: odoo
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: status-board
+      ports:
+        - port: 8069
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: status-board
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: status-board
+  template:
+    metadata:
+      labels:
+        app: status-board
+    spec:
+      serviceAccountName: status-board
+      terminationGracePeriodSeconds: 1
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: board
+          image: curlimages/curl:8.16.0
+          securityContext:
+            allowPrivilegeEscalation: true
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          command: ["sh", "-c"]
+          args:
+            - |
+              dir=/var/run/secrets/kubernetes.io/serviceaccount
+              ns=$(cat $dir/namespace)
+              sleep 10    # network rules take a few seconds to reach a new pod
+              while true; do
+                echo "--- pods, from the Kubernetes API"
+                curl -sS -m 4 --cacert $dir/ca.crt -H "Authorization: Bearer $(cat $dir/token)" \
+                  https://kubernetes.default.svc/api/v1/namespaces/$ns/pods 2>&1 \
+                  | grep -E '"phase"|"message": "pods|^curl:' | sort | uniq -c
+                echo "--- Odoo"
+                curl -sS -m 4 -o /dev/null -w 'answered %{http_code}\n' http://odoo:8069/web/health 2>&1
+                sleep 10
+              done
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
