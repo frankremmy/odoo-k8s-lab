@@ -1,0 +1,32 @@
+# Two greedy pods. One keeps taking memory, the other keeps taking CPU.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: memory-hog
+  labels:
+    demo: limits
+spec:
+  containers:
+    - name: hog
+      image: postgres:17.12            # only used because it's already downloaded
+      command: ["tail", "/dev/zero"]   # reads an endless stream and keeps it all in memory
+      resources:
+        limits:
+          memory: 64Mi
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cpu-hog
+  labels:
+    demo: limits
+spec:
+  terminationGracePeriodSeconds: 1
+  containers:
+    - name: hog
+      image: postgres:17.12
+      command: ["sh", "-c", "while true; do :; done"]   # does nothing, as fast as it can
+      resources:
+        limits:
+          cpu: 200m                    # a fifth of one core
+          memory: 64Mi
