@@ -1,0 +1,16 @@
+# The stage 2 settings, plus proxy_mode.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: odoo-config
+data:
+  odoo.conf: |
+    [options]
+    data_dir = /var/lib/odoo
+    addons_path = /usr/lib/python3/dist-packages/odoo/addons
+    db_name = odoo
+    http_interface = 0.0.0.0
+    ; Turns off the web page that can create, copy and delete databases.
+    list_db = False
+    ; Trust the gateway when it says the visitor used HTTPS.
+    proxy_mode = True
