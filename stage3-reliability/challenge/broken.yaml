@@ -1,0 +1,62 @@
+# Stage 3 challenge. A customer portal that should answer at https://portal.localhost
+# and stay up. It does neither.
+# Find out why using kubectl before you read this file closely.
+apiVersion: v1
+kind: Service
+metadata:
+  name: portal
+spec:
+  selector:
+    app: portal
+  ports:
+    - port: 80
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: portal
+  template:
+    metadata:
+      labels:
+        app: portal
+    spec:
+      containers:
+        - name: portal
+          image: traefik/whoami:v1.11.0
+          args: ["--name=customer-portal"]
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            periodSeconds: 2
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 5
+            failureThreshold: 2
+          resources:
+            requests:
+              cpu: 10m
+            limits:
+              memory: 64m
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: portal
+spec:
+  parentRefs:
+    - name: lab
+  hostnames: ["portal.localhost"]
+  rules:
+    - backendRefs:
+        - name: portal
+          port: 8080
